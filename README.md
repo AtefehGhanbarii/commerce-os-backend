@@ -1,8 +1,8 @@
 # Commerce OS – Backend
 
-Backend API for **Commerce OS**, a full-stack e-commerce platform built with Node.js, Express, PostgreSQL, and Prisma.
+Backend API for **Commerce OS**, a full-stack e-commerce platform designed for an online electronics and gadgets store.
 
-This project provides RESTful APIs for product management, user authentication, and role-based access control.
+Built with Node.js, Express, PostgreSQL, and Prisma, this backend provides RESTful APIs for authentication, product catalog management, inventory, customer addresses, orders, and payment processing.
 
 ## Tech Stack
 
@@ -10,22 +10,69 @@ This project provides RESTful APIs for product management, user authentication, 
 - Express.js
 - PostgreSQL
 - Prisma ORM
+- JavaScript
 - JSON Web Tokens (JWT)
 - bcryptjs
-- Cookie-based authentication
-- JavaScript
+- HTTP-only cookie-based authentication
 
 ## Features
 
-- RESTful API architecture
+### Authentication & Authorization
+
 - User registration and login
 - Password hashing with bcrypt
-- JWT-based authentication using HTTP-only cookies
-- Role-based access control (USER / ADMIN)
+- JWT authentication stored in HTTP-only cookies
+- Role-based access control (`USER` / `ADMIN`)
+- Protected user and admin endpoints
+
+### Product Catalog
+
 - Product CRUD operations
-- Protected admin routes
-- PostgreSQL database integration
+- Product variants with SKU and barcode
+- Hierarchical product categories
+- Brand management
+- Product images
+- Product specifications and options
+- Product status management (`DRAFT`, `PUBLISHED`, `ARCHIVED`)
+- Product search and filtering
+
+### Inventory Management
+
+- Variant-level stock management
+- Reserved stock tracking
+- Inventory movement records
+- Stock availability validation
+
+### Orders
+
+- Customer order creation
+- Order item snapshots
+- Order status management
+- Paginated order listing
+- Admin order management
+- Temporary stock reservation during checkout
+- Order cancellation and stock reservation release
+
+### Addresses
+
+- Customer address management
+- Address ownership validation
+
+### Payments
+
+- Payment creation and verification flow
+- Gateway adapter architecture
+- Mock payment gateway for development and testing
+- Support structure for integrating Iranian payment providers
+- Encrypted payment gateway credentials
+
+### API & Infrastructure
+
+- RESTful API architecture
 - Centralized error handling
+- Layered Routes / Controllers / Services structure
+- PostgreSQL database integration
+- Prisma migrations
 - Graceful server shutdown
 
 ## Project Structure
@@ -53,7 +100,7 @@ commerce-os-backend/
 
 ### Prerequisites
 
-- Node.js
+- Node.js 20+
 - npm
 - PostgreSQL
 
@@ -76,7 +123,7 @@ npm install
 
 Create a `.env` file in the project root based on `.env.example`.
 
-Configure the following variables:
+Configure the required environment variables:
 
 ```env
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/commerce_os?schema=public"
@@ -85,6 +132,8 @@ JWT_EXPIRES_IN="1d"
 PORT=4000
 CLIENT_URL="http://localhost:3000"
 ```
+
+Add any additional variables required by the payment configuration in `.env.example`.
 
 Never commit your actual `.env` file or production secrets.
 
@@ -118,45 +167,58 @@ npm start
 
 The API runs at:
 
-`http://localhost:4000`
+```text
+http://localhost:4000
+```
 
 ## API Endpoints
 
-### Authentication
+All endpoints are prefixed with `/api`.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/register` | Register a new user |
-| POST | `/api/auth/login` | Login |
-| GET | `/api/auth/me` | Get current authenticated user |
-| POST | `/api/auth/logout` | Logout |
+| Module         | Base Endpoint | Description                                |
+| -------------- | ------------- | ------------------------------------------ |
+| Authentication | `/auth`       | Registration, login, current user, logout  |
+| Products       | `/products`   | Product catalog and product management     |
+| Categories     | `/categories` | Category management                        |
+| Brands         | `/brands`     | Brand management                           |
+| Inventory      | `/inventory`  | Inventory and stock management             |
+| Addresses      | `/addresses`  | Customer address management                |
+| Orders         | `/orders`     | Customer orders and admin order management |
+| Payments       | `/payments`   | Payment creation and verification          |
 
-### Products
-
-| Method | Endpoint | Access |
-|---|---|---|
-| GET | `/api/products` | Public |
-| GET | `/api/products/:id` | Public |
-| POST | `/api/products` | Admin |
-| PUT | `/api/products/:id` | Admin |
-| DELETE | `/api/products/:id` | Admin |
+Access restrictions are enforced by the backend according to the endpoint and user role.
 
 ## Authentication & Authorization
 
-Authentication is implemented using JWT stored in HTTP-only cookies.
+Authentication uses JWT tokens stored in HTTP-only cookies.
 
 The backend supports two user roles:
 
-- `USER`: Standard authenticated user.
-- `ADMIN`: Authorized to manage products through protected endpoints.
+- `USER`: Standard authenticated customer.
+- `ADMIN`: Authorized to access administrative endpoints.
 
-Admin authorization is enforced on the backend, independently of frontend route protection.
+Admin authorization is enforced on the backend independently of frontend route protection.
+
+## Payment Architecture
+
+The payment module uses a gateway adapter architecture to keep payment processing separate from business logic.
+
+This design makes it possible to integrate different payment providers without coupling the order service to a specific gateway implementation.
+
+A mock gateway is available for development and testing.
 
 ## Related Project
 
-Frontend repository:  
+Frontend repository:
+
 https://github.com/AtefehGhanbarii/commerce-os
 
 ## Project Status
 
-This project is under active development. New features, improvements, and tests are being added incrementally.
+This project is under active development. Features are being implemented and improved incrementally, with a focus on maintainability, security, and real-world e-commerce workflows.
+
+## Author
+
+**Atefeh Ghanbarii**
+
+GitHub: https://github.com/AtefehGhanbarii
