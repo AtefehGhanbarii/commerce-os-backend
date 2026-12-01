@@ -1,8 +1,6 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+// ============================================
+// GENERATOR & DATABASE
+// ============================================
 
 generator client {
   provider = "prisma-client-js"
@@ -13,22 +11,523 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Product {
-  id        Int      @id @default(autoincrement())
-  title     String
-  category  String
-  price     Float
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+// ============================================
+// ENUMS
+// ============================================
+
+enum UserRole {
+  USER
+  ADMIN
 }
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum InventoryMovementType {
+  IN
+  OUT
+  RETURN
+  ADJUSTMENT
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  MOCK
+  ZARINPAL
+  ZIBAL
+  IDPAY
+  MELLAT
+  SAMAN
+  SADAD
+  PASARGAD
+  PARSIAN
+  IRANKISH
+  MANUAL
+}
+
+enum PaymentEnvironment {
+  SANDBOX
+  PRODUCTION
+}
+
+// ============================================
+// USER
+// ============================================
 
 model User {
   id           Int      @id @default(autoincrement())
   name         String
   email        String   @unique
   passwordHash String
-  role         String   @default("USER")
+  role         UserRole @default(USER)
   tokenVersion Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+
+  addresses          Address[]
+  orders             Order[]
+  inventoryMovements InventoryMovement[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ============================================
+// ADDRESS
+// ============================================
+
+model Address {
+  id     Int  @id @default(autoincrement())
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title         String
+  recipientName String
+  phone         String
+  province      String
+  city          String
+  postalCode    String
+  address       String  @db.Text
+  plaque        String?
+  unit          String?
+
+  isDefault Boolean @default(false)
+
+  orders Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([userId, isDefault])
+}
+
+// ============================================
+// ORDER
+// ============================================
+
+model Order {
+  id          Int    @id @default(autoincrement())
+  orderNumber String @unique
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  status        OrderStatus   @default(PENDING_PAYMENT)
+  paymentStatus PaymentStatus @default(PENDING)
+
+  // All monetary values are stored in Toman.
+  subtotal       Int
+  discountAmount Int @default(0)
+  shippingCost   Int @default(0)
+  totalAmount    Int
+
+  // Saved address reference.
+  addressId Int?
+  address   Address? @relation(fields: [addressId], references: [id], onDelete: SetNull)
+
+  // Address snapshot at order creation.
+  recipientName   String
+  phone           String
+  province        String
+  city            String
+  postalCode      String
+  shippingAddress String  @db.Text
+  plaque          String?
+  unit            String?
+
+  shippingMethod String?
+  trackingCode   String?
+
+  customerNote String? @db.Text
+  adminNote    String? @db.Text
+  cancelReason String? @db.Text
+
+  // Inventory reservation expiration.
+  reservationExpiresAt DateTime?
+
+  items              OrderItem[]
+  payments           Payment[]
+  inventoryMovements InventoryMovement[]
+
+  paidAt      DateTime?
+  shippedAt   DateTime?
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+  @@index([reservationExpiresAt])
+}
+
+// ============================================
+// ORDER ITEM
+// ============================================
+
+model OrderItem {
+  id Int @id @default(autoincrement())
+
+  orderId Int
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  variantId Int
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  // Product information snapshots.
+  productTitle String
+  productSlug  String?
+  variantTitle String?
+  sku          String
+  imageUrl     String?
+
+  // Snapshot of selected options, e.g. color and capacity.
+  optionsSnapshot Json?
+
+  quantity   Int
+  unitPrice  Int
+  totalPrice Int
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+// ============================================
+// CATEGORY
+// ============================================
+
+model Category {
+  id          Int     @id @default(autoincrement())
+  name        String
+  slug        String  @unique
+  description String?
+  isActive    Boolean @default(true)
+  sortOrder   Int     @default(0)
+
+  parentId Int?
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[] @relation("CategoryTree")
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId])
+  @@index([isActive, sortOrder])
+}
+
+// ============================================
+// BRAND
+// ============================================
+
+model Brand {
+  id          Int     @id @default(autoincrement())
+  name        String
+  slug        String  @unique
+  description String?
+  logo        String?
+  isActive    Boolean @default(true)
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ============================================
+// PAYMENT
+// ============================================
+
+model Payment {
+  id Int @id @default(autoincrement())
+
+  orderId Int
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  gatewayConfigId Int?
+  gatewayConfig   PaymentGatewayConfig? @relation(fields: [gatewayConfigId], references: [id], onDelete: SetNull)
+
+  provider PaymentProvider
+  status   PaymentStatus   @default(PENDING)
+
+  // Amount in Toman.
+  amount Int
+
+  // Gateway identifiers.
+  authority     String?
+  transactionId String?
+
+  // Store gateway response metadata, never card secrets.
+  gatewayResponse Json?
+
+  paidAt   DateTime?
+  failedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([gatewayConfigId, authority])
+  @@unique([gatewayConfigId, transactionId])
+  @@index([orderId])
+  @@index([status])
+}
+
+// ============================================
+// PRODUCT
+// ============================================
+
+model Product {
+  id               Int     @id @default(autoincrement())
+  title            String
+  slug             String  @unique
+  shortDescription String? @db.VarChar(500)
+  description      String? @db.Text
+
+  categoryId Int
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  brandId Int?
+  brand   Brand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+
+  warrantyTitle  String?
+  warrantyMonths Int?
+
+  status      ProductStatus @default(DRAFT)
+  isFeatured  Boolean       @default(false)
+  publishedAt DateTime?
+
+  variants       ProductVariant[]
+  options        ProductOption[]
+  images         ProductImage[]
+  specifications ProductSpecification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([brandId])
+  @@index([status])
+  @@index([isFeatured])
+  @@index([createdAt])
+}
+
+// ============================================
+// PRODUCT VARIANT
+// ============================================
+
+model ProductVariant {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  title   String?
+  sku     String  @unique
+  barcode String? @unique
+
+  // All prices are stored in Toman.
+  price          Int
+  compareAtPrice Int?
+
+  stock         Int @default(0)
+  reservedStock Int @default(0)
+
+  isDefault Boolean @default(false)
+  isActive  Boolean @default(true)
+
+  optionValues ProductVariantOptionValue[]
+  images       ProductImage[]
+  movements    InventoryMovement[]
+  orderItems   OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([productId])
+  @@index([isActive])
+}
+
+// ============================================
+// PRODUCT OPTIONS
+// Example: Color, Capacity, Model
+// ============================================
+
+model ProductOption {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  name   String
+  values ProductOptionValue[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, name])
+  @@index([productId])
+}
+
+// ============================================
+// PRODUCT OPTION VALUES
+// Example: Black, White, 128GB, 256GB
+// ============================================
+
+model ProductOptionValue {
+  id       Int           @id @default(autoincrement())
+  optionId Int
+  option   ProductOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  value String
+
+  variantValues ProductVariantOptionValue[]
+
+  @@unique([optionId, value])
+  @@index([optionId])
+}
+
+// ============================================
+// VARIANT <-> OPTION VALUE
+// Many-to-many relation
+// ============================================
+
+model ProductVariantOptionValue {
+  variantId Int
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  optionValueId Int
+  optionValue   ProductOptionValue @relation(fields: [optionValueId], references: [id], onDelete: Cascade)
+
+  @@id([variantId, optionValueId])
+  @@index([optionValueId])
+}
+
+// ============================================
+// PRODUCT IMAGES
+// Store file path/URL, not the actual file.
+// ============================================
+
+model ProductImage {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  variantId Int?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  url       String
+  altText   String?
+  isPrimary Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([productId, sortOrder])
+  @@index([variantId])
+}
+
+// ============================================
+// PRODUCT SPECIFICATIONS
+// Example: Battery capacity, Weight, Connectivity
+// ============================================
+
+model ProductSpecification {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  group     String?
+  name      String
+  value     String
+  sortOrder Int     @default(0)
+
+  @@index([productId, sortOrder])
+}
+
+// ============================================
+// INVENTORY MOVEMENTS
+// Track every actual stock change.
+// ============================================
+
+model InventoryMovement {
+  id        Int            @id @default(autoincrement())
+  variantId Int
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  // Optional link to the order responsible for this movement.
+  orderId Int?
+  order   Order? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  type        InventoryMovementType
+  quantity    Int
+  stockBefore Int
+  stockAfter  Int
+
+  note String?
+
+  createdById Int?
+  createdBy   User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([variantId, createdAt])
+  @@index([createdById])
+  @@index([orderId])
+}
+
+// ============================================
+// PAYMENT GATEWAY CONFIGURATION
+// ============================================
+
+model PaymentGatewayConfig {
+  id Int @id @default(autoincrement())
+
+  // Internal identifier
+  code        String @unique
+  displayName String
+
+  provider PaymentProvider
+
+  environment PaymentEnvironment @default(SANDBOX)
+
+  isActive  Boolean @default(false)
+  isDefault Boolean @default(false)
+
+  // Encrypted credentials only.
+  // Never store plain API keys or passwords here.
+  credentialsEncrypted String? @db.Text
+
+  // Non-secret gateway settings.
+  settings Json?
+
+  sortOrder Int @default(0)
+
+  payments Payment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([provider, isActive])
+  @@index([isActive, sortOrder])
 }

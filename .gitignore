@@ -17,3 +17,7 @@ npm-debug.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Uploaded product images
+uploads/products/*
+!uploads/products/.gitkeep
