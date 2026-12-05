@@ -19,6 +19,8 @@ router.get("/:id", orderController.getUserOrderById);
 // Admin routes
 router.get("/admin/all", authorizeAdmin, orderController.getAllOrders);
 
+router.get("/admin/:id", authorizeAdmin, orderController.getAdminOrderById);
+
 router.patch(
   "/admin/:id/status",
   authorizeAdmin,

@@ -486,6 +486,54 @@ async function getAllOrders(query = {}) {
 }
 
 // ============================================
+// GET ADMIN ORDER BY ID
+// ============================================
+
+async function getAdminOrderById(orderId) {
+  const id = parsePositiveId(orderId, "شناسه سفارش");
+
+  const order = await prisma.order.findUnique({
+    where: {
+      id,
+    },
+    include: {
+      items: true,
+
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+
+      payments: {
+        orderBy: {
+          createdAt: "desc",
+        },
+        select: {
+          id: true,
+          provider: true,
+          status: true,
+          amount: true,
+          authority: true,
+          transactionId: true,
+          paidAt: true,
+          failedAt: true,
+          createdAt: true,
+        },
+      },
+    },
+  });
+
+  if (!order) {
+    throw createError("سفارش موردنظر پیدا نشد.", 404);
+  }
+
+  return order;
+}
+
+// ============================================
 // UPDATE ORDER STATUS (ADMIN)
 // ============================================
 
@@ -683,5 +731,6 @@ module.exports = {
   getUserOrders,
   getUserOrderById,
   getAllOrders,
+  getAdminOrderById,
   updateOrderStatus,
 };

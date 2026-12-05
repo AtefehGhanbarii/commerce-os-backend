@@ -1,0 +1,2483 @@
+openapi: 3.0.3
+
+info:
+  title: Commerce OS API
+  version: 1.0.0
+  description: |
+    مستندات API بک‌اند Commerce OS.
+
+    تمام مبالغ مالی بر اساس تومان هستند. احراز هویت با JWT ذخیره‌شده در کوکی
+    HttpOnly با نام commerce_os_token انجام می‌شود. در Swagger UI ابتدا از
+    endpoint ورود استفاده کنید تا کوکی در مرورگر ثبت شود؛ سپس درخواست‌های
+    محافظت‌شده را در همین دامنه اجرا کنید.
+
+servers:
+  - url: http://localhost:4000/api
+    description: Local development
+
+tags:
+  - name: Authentication
+    description: ثبت‌نام، ورود، اطلاعات کاربر و خروج
+  - name: Products
+    description: کاتالوگ محصولات و مدیریت تصاویر
+  - name: Categories
+    description: دسته‌بندی‌های سلسله‌مراتبی
+  - name: Brands
+    description: مدیریت برندها
+  - name: Inventory
+    description: گزارش موجودی و گردش انبار
+  - name: Addresses
+    description: آدرس‌های اختصاصی کاربر
+  - name: Orders
+    description: ثبت و مدیریت سفارش‌ها
+  - name: Payments
+    description: ایجاد و تأیید پرداخت
+  - name: Admin
+    description: داشبورد و گزارش‌های مدیریتی
+
+paths:
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: ثبت‌نام کاربر
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            example:
+              name: کاربر نمونه
+              email: user@example.com
+              password: StrongPass123
+      responses:
+        "201":
+          description: ثبت‌نام موفق
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserMessageResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: ایمیل قبلاً ثبت شده است
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: ورود کاربر
+      operationId: loginUser
+      description: در پاسخ موفق، کوکی HttpOnly با نام commerce_os_token تنظیم می‌شود.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: user@example.com
+              password: StrongPass123
+      responses:
+        "200":
+          description: ورود موفق و ثبت کوکی احراز هویت
+          headers:
+            Set-Cookie:
+              description: کوکی HttpOnly نشست کاربر
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: ایمیل یا رمز عبور اشتباه است
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: دریافت کاربر واردشده
+      operationId: getCurrentUser
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: اطلاعات کاربر فعلی
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: خروج کاربر و ابطال نشست‌ها
+      operationId: logoutUser
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: خروج موفق
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /products:
+    get:
+      tags: [Products]
+      summary: دریافت فهرست محصولات منتشرشده
+      operationId: getProducts
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - name: limit
+          in: query
+          description: تعداد نتایج در هر صفحه (حداکثر ۱۰۰)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 12
+        - name: search
+          in: query
+          description: جست‌وجو در عنوان، نامک و توضیح کوتاه
+          schema:
+            type: string
+            maxLength: 100
+        - name: categoryId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: brandId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: minPrice
+          in: query
+          description: حداقل قیمت به تومان
+          schema:
+            type: integer
+            minimum: 0
+        - name: maxPrice
+          in: query
+          description: حداکثر قیمت به تومان
+          schema:
+            type: integer
+            minimum: 0
+        - name: isFeatured
+          in: query
+          schema:
+            type: boolean
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [createdAt, updatedAt, title]
+            default: createdAt
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        "200":
+          description: فهرست محصولات به همراه صفحه‌بندی
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+    post:
+      tags: [Products]
+      summary: ایجاد محصول (فقط ادمین)
+      operationId: createProduct
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+      responses:
+        "201":
+          description: محصول ایجاد شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /products/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Products]
+      summary: دریافت جزئیات محصول منتشرشده
+      operationId: getProductById
+      responses:
+        "200":
+          description: جزئیات محصول
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/Product"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      tags: [Products]
+      summary: ویرایش محصول (فقط ادمین)
+      operationId: updateProduct
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+      responses:
+        "200":
+          description: محصول ویرایش شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    delete:
+      tags: [Products]
+      summary: حذف محصول (فقط ادمین)
+      operationId: deleteProduct
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: محصول حذف شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductMutationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /products/upload-image:
+    post:
+      tags: [Products]
+      summary: آپلود تصویر محصول (فقط ادمین)
+      operationId: uploadProductImage
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: فایل JPEG، PNG یا WebP با حداکثر حجم ۵ مگابایت
+      responses:
+        "201":
+          description: تصویر آپلود شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadImageResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /products/upload-image/{filename}:
+    delete:
+      tags: [Products]
+      summary: حذف تصویر استفاده‌نشده (فقط ادمین)
+      operationId: deleteProductImage
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+          description: نام فایل تولیدشده توسط سرور
+      responses:
+        "200":
+          description: تصویر حذف شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteImageResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: تصویر به محصول متصل است و حذف نمی‌شود
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /categories:
+    get:
+      tags: [Categories]
+      summary: دریافت دسته‌بندی‌ها
+      operationId: getCategories
+      responses:
+        "200":
+          description: فهرست دسته‌بندی‌ها
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryListResponse"
+
+    post:
+      tags: [Categories]
+      summary: ایجاد دسته‌بندی (فقط ادمین)
+      operationId: createCategory
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryRequest"
+      responses:
+        "201":
+          description: دسته‌بندی ایجاد شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /categories/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Categories]
+      summary: دریافت یک دسته‌بندی
+      operationId: getCategoryById
+      responses:
+        "200":
+          description: جزئیات دسته‌بندی
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategorySingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Categories]
+      summary: ویرایش دسته‌بندی (فقط ادمین)
+      operationId: updateCategory
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCategoryRequest"
+      responses:
+        "200":
+          description: دسته‌بندی ویرایش شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Categories]
+      summary: حذف دسته‌بندی (فقط ادمین)
+      operationId: deleteCategory
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: دسته‌بندی حذف شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /brands:
+    get:
+      tags: [Brands]
+      summary: دریافت برندها
+      operationId: getBrands
+      responses:
+        "200":
+          description: فهرست برندها
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandListResponse"
+    post:
+      tags: [Brands]
+      summary: ایجاد برند (فقط ادمین)
+      operationId: createBrand
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBrandRequest"
+      responses:
+        "201":
+          description: برند ایجاد شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /brands/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Brands]
+      summary: دریافت یک برند
+      operationId: getBrandById
+      responses:
+        "200":
+          description: جزئیات برند
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandSingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Brands]
+      summary: ویرایش برند (فقط ادمین)
+      operationId: updateBrand
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBrandRequest"
+      responses:
+        "200":
+          description: برند ویرایش شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Brands]
+      summary: حذف برند (فقط ادمین)
+      operationId: deleteBrand
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: برند حذف شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /inventory/summary:
+    get:
+      tags: [Inventory]
+      summary: دریافت خلاصه موجودی
+      operationId: getInventorySummary
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: خلاصه موجودی و فهرست تنوع‌های فعال
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventorySummaryResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /inventory/movements:
+    get:
+      tags: [Inventory]
+      summary: دریافت تاریخچه گردش موجودی
+      operationId: getInventoryMovements
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: variantId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: productId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: type
+          in: query
+          schema:
+            $ref: "#/components/schemas/InventoryMovementType"
+        - $ref: "#/components/parameters/Page"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: گردش موجودی و اطلاعات صفحه‌بندی
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryMovementsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /inventory/variants/{variantId}/movements:
+    post:
+      tags: [Inventory]
+      summary: ثبت تغییر موجودی یک تنوع محصول (فقط ادمین)
+      operationId: updateInventory
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInventoryRequest"
+      responses:
+        "200":
+          description: موجودی به‌روزرسانی شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryUpdateResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: موجودی کافی نیست یا با موجودی رزروشده تعارض دارد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /addresses:
+    get:
+      tags: [Addresses]
+      summary: دریافت آدرس‌های کاربر واردشده
+      operationId: getAddresses
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: فهرست آدرس‌های کاربر
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Addresses]
+      summary: ثبت آدرس جدید
+      operationId: createAddress
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAddressRequest"
+            example:
+              title: منزل
+              recipientName: کاربر نمونه
+              phone: "09123456789"
+              province: تهران
+              city: تهران
+              postalCode: "1234567890"
+              address: خیابان نمونه، کوچه اول
+              plaque: "۱۲"
+              unit: "۳"
+              isDefault: true
+      responses:
+        "201":
+          description: آدرس ثبت شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /addresses/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Addresses]
+      summary: دریافت یک آدرس متعلق به کاربر
+      operationId: getAddressById
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: جزئیات آدرس
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressSingleResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Addresses]
+      summary: ویرایش آدرس متعلق به کاربر
+      operationId: updateAddress
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAddressRequest"
+      responses:
+        "200":
+          description: آدرس ویرایش شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Addresses]
+      summary: حذف آدرس متعلق به کاربر
+      operationId: deleteAddress
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: آدرس حذف شد و در صورت نیاز آدرس پیش‌فرض جدید انتخاب شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteAddressResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /addresses/{id}/default:
+    patch:
+      tags: [Addresses]
+      summary: انتخاب آدرس پیش‌فرض
+      operationId: setDefaultAddress
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: آدرس پیش‌فرض تغییر کرد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressMutationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /orders:
+    post:
+      tags: [Orders]
+      summary: ثبت سفارش کاربر
+      operationId: createOrder
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+            example:
+              addressId: 1
+              items:
+                - variantId: 7
+                  quantity: 2
+              customerNote: لطفاً قبل از ارسال تماس بگیرید.
+      responses:
+        "201":
+          description: سفارش ثبت و موجودی آن موقتاً رزرو شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: موجودی کافی نیست یا سفارش قابل ثبت نیست
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+    get:
+      tags: [Orders]
+      summary: دریافت سفارش‌های کاربر واردشده
+      operationId: getUserOrders
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/OrderStatus"
+      responses:
+        "200":
+          description: فهرست سفارش‌ها و صفحه‌بندی
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /orders/admin/all:
+    get:
+      tags: [Orders]
+      summary: دریافت همه سفارش‌ها (فقط ادمین)
+      operationId: getAdminOrders
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/OrderStatus"
+        - name: paymentStatus
+          in: query
+          schema:
+            $ref: "#/components/schemas/PaymentStatus"
+      responses:
+        "200":
+          description: فهرست سفارش‌ها به همراه اطلاعات مختصر کاربر
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /orders/admin/{id}:
+    get:
+      tags: [Orders]
+      summary: دریافت جزئیات سفارش برای ادمین
+      operationId: getAdminOrderById
+      description: این مسیر در Route ارسالی فعلی وجود دارد؛ Controller و Service نیز باید تابع getAdminOrderById را export کرده باشند.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: جزئیات سفارش به همراه اقلام، کاربر و پرداخت‌ها
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderSingleResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /orders/{id}:
+    get:
+      tags: [Orders]
+      summary: دریافت جزئیات سفارش متعلق به کاربر
+      operationId: getUserOrderById
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: جزئیات سفارش کاربر به همراه اقلام و پرداخت‌ها
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderSingleResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /orders/admin/{id}/status:
+    patch:
+      tags: [Orders]
+      summary: تغییر وضعیت سفارش (فقط ادمین)
+      operationId: updateOrderStatus
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrderStatusRequest"
+            examples:
+              shipOrder:
+                summary: ارسال سفارش
+                value:
+                  status: SHIPPED
+                  trackingCode: TRK123456789
+                  adminNote: سفارش تحویل شرکت حمل شد.
+              cancelOrder:
+                summary: لغو سفارش در انتظار پرداخت
+                value:
+                  status: CANCELLED
+                  adminNote: لغو به درخواست مشتری
+      responses:
+        "200":
+          description: وضعیت سفارش به‌روزرسانی شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderMutationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: انتقال وضعیت درخواستی مجاز نیست یا تعارض موجودی وجود دارد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /payments:
+    post:
+      tags: [Payments]
+      summary: ایجاد درخواست پرداخت برای سفارش
+      operationId: createPayment
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId]
+              properties:
+                orderId:
+                  type: integer
+                  minimum: 1
+            example:
+              orderId: 1
+      responses:
+        "201":
+          description: درخواست پرداخت ایجاد شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatePaymentResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: سفارش در وضعیت قابل پرداخت نیست یا پرداخت معلق دیگری دارد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "503":
+          description: درگاه پیش‌فرض فعال تنظیم نشده است
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /payments/verify:
+    post:
+      tags: [Payments]
+      summary: تأیید نتیجه پرداخت
+      operationId: verifyPayment
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyPaymentRequest"
+            example:
+              paymentId: 1
+              token: token-returned-by-gateway
+              outcome: SUCCESS
+      responses:
+        "200":
+          description: نتیجه بررسی پرداخت؛ ممکن است پرداخت موفق یا ناموفق باشد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyPaymentResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: وضعیت یا مبلغ پرداخت با سفارش مطابقت ندارد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /admin/dashboard:
+    get:
+      tags: [Admin]
+      summary: دریافت اطلاعات داشبورد ادمین
+      operationId: getAdminDashboard
+      description: آمار کلی فروشگاه، فروش ماهانه سفارش‌های پرداخت‌شده و پنج سفارش اخیر را برمی‌گرداند. تمام مبالغ به تومان هستند.
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: اطلاعات داشبورد با موفقیت دریافت شد
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      summary:
+                        type: object
+                        properties:
+                          totalSales:
+                            type: integer
+                            description: مجموع فروش سفارش‌های پرداخت‌شده به تومان
+                          totalOrders:
+                            type: integer
+                          totalProducts:
+                            type: integer
+                          totalCustomers:
+                            type: integer
+                      salesByMonth:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            period:
+                              type: string
+                              example: "2026-12"
+                            salesAmount:
+                              type: integer
+                              description: فروش موفق ماه به تومان
+                            orderCount:
+                              type: integer
+                      recentOrders:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            orderNumber:
+                              type: string
+                            recipientName:
+                              type: string
+                            totalAmount:
+                              type: integer
+                              description: مبلغ سفارش به تومان
+                            status:
+                              type: string
+                              enum:
+                                [
+                                  PENDING_PAYMENT,
+                                  CONFIRMED,
+                                  PROCESSING,
+                                  SHIPPED,
+                                  DELIVERED,
+                                  CANCELLED,
+                                ]
+                            paymentStatus:
+                              type: string
+                              enum: [PENDING, SUCCESS, FAILED, REFUNDED]
+                            createdAt:
+                              type: string
+                              format: date-time
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: commerce_os_token
+      description: کوکی HttpOnly که پس از ورود موفق توسط سرور تنظیم می‌شود.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+  responses:
+    BadRequest:
+      description: داده یا پارامتر ارسالی معتبر نیست
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MessageResponse"
+    Unauthorized:
+      description: کاربر وارد نشده یا نشست معتبر نیست
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MessageResponse"
+    Forbidden:
+      description: کاربر اجازه دسترسی به این مسیر را ندارد
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MessageResponse"
+    NotFound:
+      description: منبع موردنظر پیدا نشد
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MessageResponse"
+
+  schemas:
+    MessageResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [USER, ADMIN]
+        createdAt:
+          type: string
+          format: date-time
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+
+    UserMessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/User"
+
+    LoginResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            user:
+              $ref: "#/components/schemas/User"
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+        hasNextPage:
+          type: boolean
+        hasPreviousPage:
+          type: boolean
+
+    ProductVariant:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        title:
+          type: string
+          nullable: true
+        sku:
+          type: string
+        barcode:
+          type: string
+          nullable: true
+        price:
+          type: integer
+          description: قیمت به تومان
+        compareAtPrice:
+          type: integer
+          nullable: true
+          description: قیمت قبل از تخفیف به تومان
+        stock:
+          type: integer
+        reservedStock:
+          type: integer
+        isDefault:
+          type: boolean
+        isActive:
+          type: boolean
+
+    ProductImage:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        variantId:
+          type: integer
+          nullable: true
+        url:
+          type: string
+        altText:
+          type: string
+          nullable: true
+        isPrimary:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        slug:
+          type: string
+        shortDescription:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        categoryId:
+          type: integer
+        brandId:
+          type: integer
+          nullable: true
+        warrantyTitle:
+          type: string
+          nullable: true
+        warrantyMonths:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED, ARCHIVED]
+        isFeatured:
+          type: boolean
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        category:
+          $ref: "#/components/schemas/Category"
+        brand:
+          allOf:
+            - $ref: "#/components/schemas/Brand"
+          nullable: true
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductVariant"
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductImage"
+        options:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        specifications:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProductListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        pagination:
+          allOf:
+            - $ref: "#/components/schemas/Pagination"
+          properties:
+            hasNextPage:
+              type: boolean
+            hasPreviousPage:
+              type: boolean
+
+    ProductMutationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/Product"
+
+    CreateProductRequest:
+      type: object
+      required: [title, slug, categoryId, variants]
+      properties:
+        title:
+          type: string
+        slug:
+          type: string
+        categoryId:
+          type: integer
+          minimum: 1
+        brandId:
+          type: integer
+          nullable: true
+        shortDescription:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        warrantyTitle:
+          type: string
+          nullable: true
+        warrantyMonths:
+          type: integer
+          minimum: 0
+          nullable: true
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED, ARCHIVED]
+          default: DRAFT
+        isFeatured:
+          type: boolean
+          default: false
+        variants:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ProductVariantInput"
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductOptionInput"
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductImageInput"
+        specifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductSpecificationInput"
+
+    UpdateProductRequest:
+      type: object
+      description: تمام فیلدها اختیاری هستند؛ حداقل یک فیلد باید ارسال شود. برای تغییر options باید variants نیز ارسال شود.
+      properties:
+        title:
+          type: string
+        slug:
+          type: string
+        categoryId:
+          type: integer
+          minimum: 1
+        brandId:
+          type: integer
+          nullable: true
+        shortDescription:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        warrantyTitle:
+          type: string
+          nullable: true
+        warrantyMonths:
+          type: integer
+          minimum: 0
+          nullable: true
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED, ARCHIVED]
+        isFeatured:
+          type: boolean
+        variants:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ProductVariantInput"
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductOptionInput"
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductImageInput"
+        specifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductSpecificationInput"
+
+    ProductVariantInput:
+      type: object
+      required: [sku, price]
+      properties:
+        id:
+          type: integer
+          description: هنگام ویرایش برای تنوع موجود ارسال می‌شود
+        title:
+          type: string
+          nullable: true
+        sku:
+          type: string
+        barcode:
+          type: string
+          nullable: true
+        price:
+          type: integer
+          minimum: 1
+          description: قیمت به تومان
+        compareAtPrice:
+          type: integer
+          minimum: 1
+          nullable: true
+        stock:
+          type: integer
+          minimum: 0
+        isDefault:
+          type: boolean
+        isActive:
+          type: boolean
+        optionValues:
+          type: array
+          items:
+            type: object
+            required: [optionName, value]
+            properties:
+              optionName:
+                type: string
+              value:
+                type: string
+
+    ProductOptionInput:
+      type: object
+      required: [name, values]
+      properties:
+        name:
+          type: string
+        values:
+          type: array
+          minItems: 1
+          items:
+            type: string
+
+    ProductImageInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+        variantSku:
+          type: string
+          description: در صورت وابستگی تصویر به یک تنوع، SKU آن
+        altText:
+          type: string
+        isPrimary:
+          type: boolean
+        sortOrder:
+          type: integer
+          minimum: 0
+
+    ProductSpecificationInput:
+      type: object
+      required: [name, value]
+      properties:
+        group:
+          type: string
+        name:
+          type: string
+        value:
+          type: string
+        sortOrder:
+          type: integer
+          minimum: 0
+
+    UploadImageResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            url:
+              type: string
+              format: uri
+            filename:
+              type: string
+            originalName:
+              type: string
+            mimetype:
+              type: string
+            size:
+              type: integer
+
+    DeleteImageResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            filename:
+              type: string
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+        parentId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CategoryListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Category"
+
+    CategorySingleResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/Category"
+
+    CategoryMutationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/Category"
+
+    CreateCategoryRequest:
+      type: object
+      required: [name, slug]
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+          nullable: true
+        parentId:
+          type: integer
+          nullable: true
+        sortOrder:
+          type: integer
+          minimum: 0
+        isActive:
+          type: boolean
+
+    UpdateCategoryRequest:
+      type: object
+      description: تمام فیلدها اختیاری هستند؛ حداقل یک فیلد باید ارسال شود.
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+          nullable: true
+        parentId:
+          type: integer
+          nullable: true
+        sortOrder:
+          type: integer
+          minimum: 0
+        isActive:
+          type: boolean
+
+    Brand:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+          nullable: true
+        logo:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    BrandListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Brand"
+
+    BrandSingleResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/Brand"
+
+    BrandMutationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/Brand"
+
+    CreateBrandRequest:
+      type: object
+      required: [name, slug]
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+          nullable: true
+        logo:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+
+    UpdateBrandRequest:
+      type: object
+      description: تمام فیلدها اختیاری هستند؛ حداقل یک فیلد باید ارسال شود.
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+          nullable: true
+        logo:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+
+    InventoryMovementType:
+      type: string
+      enum: [IN, OUT, RETURN, ADJUSTMENT]
+
+    InventoryMovement:
+      type: object
+      properties:
+        id:
+          type: integer
+        variantId:
+          type: integer
+        orderId:
+          type: integer
+          nullable: true
+        type:
+          $ref: "#/components/schemas/InventoryMovementType"
+        quantity:
+          type: integer
+        stockBefore:
+          type: integer
+        stockAfter:
+          type: integer
+        note:
+          type: string
+          nullable: true
+        createdById:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    InventorySummaryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            summary:
+              type: object
+              properties:
+                totalVariants:
+                  type: integer
+                totalStock:
+                  type: integer
+                totalReservedStock:
+                  type: integer
+                totalAvailableStock:
+                  type: integer
+                outOfStockVariants:
+                  type: integer
+                lowStockVariants:
+                  type: integer
+                movementCount:
+                  type: integer
+            variants:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+
+    InventoryMovementsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            movements:
+              type: array
+              items:
+                $ref: "#/components/schemas/InventoryMovement"
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+
+    UpdateInventoryRequest:
+      type: object
+      required: [type, quantity]
+      properties:
+        type:
+          $ref: "#/components/schemas/InventoryMovementType"
+        quantity:
+          type: integer
+          minimum: 0
+          description: برای IN، OUT و RETURN عدد مثبت؛ برای ADJUSTMENT موجودی نهایی غیرمنفی
+        note:
+          type: string
+          maxLength: 500
+
+    InventoryUpdateResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            variantId:
+              type: integer
+            type:
+              $ref: "#/components/schemas/InventoryMovementType"
+            stockBefore:
+              type: integer
+            stockAfter:
+              type: integer
+            reservedStock:
+              type: integer
+            availableStock:
+              type: integer
+            movement:
+              $ref: "#/components/schemas/InventoryMovement"
+
+    Address:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        title:
+          type: string
+        recipientName:
+          type: string
+        phone:
+          type: string
+        province:
+          type: string
+        city:
+          type: string
+        postalCode:
+          type: string
+        address:
+          type: string
+        plaque:
+          type: string
+          nullable: true
+        unit:
+          type: string
+          nullable: true
+        isDefault:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AddressListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Address"
+
+    AddressSingleResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/Address"
+
+    AddressMutationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/Address"
+
+    CreateAddressRequest:
+      type: object
+      required:
+        [title, recipientName, phone, province, city, postalCode, address]
+      properties:
+        title:
+          type: string
+        recipientName:
+          type: string
+        phone:
+          type: string
+          description: شماره موبایل ایران
+        province:
+          type: string
+        city:
+          type: string
+        postalCode:
+          type: string
+          pattern: "^[1-9][0-9]{9}$"
+        address:
+          type: string
+        plaque:
+          type: string
+        unit:
+          type: string
+        isDefault:
+          type: boolean
+
+    UpdateAddressRequest:
+      type: object
+      description: تمام فیلدها اختیاری هستند؛ حداقل یک فیلد باید ارسال شود.
+      properties:
+        title:
+          type: string
+        recipientName:
+          type: string
+        phone:
+          type: string
+          description: شماره موبایل ایران
+        province:
+          type: string
+        city:
+          type: string
+        postalCode:
+          type: string
+          pattern: "^[1-9][0-9]{9}$"
+        address:
+          type: string
+        plaque:
+          type: string
+        unit:
+          type: string
+        isDefault:
+          type: boolean
+
+    DeleteAddressResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            deletedAddressId:
+              type: integer
+            newDefaultAddress:
+              allOf:
+                - $ref: "#/components/schemas/Address"
+              nullable: true
+
+    OrderStatus:
+      type: string
+      enum:
+        [PENDING_PAYMENT, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+
+    PaymentStatus:
+      type: string
+      enum: [PENDING, SUCCESS, FAILED, REFUNDED]
+
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: integer
+        variantId:
+          type: integer
+        productTitle:
+          type: string
+        productSlug:
+          type: string
+          nullable: true
+        variantTitle:
+          type: string
+          nullable: true
+        sku:
+          type: string
+        imageUrl:
+          type: string
+          nullable: true
+        optionsSnapshot:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          nullable: true
+        quantity:
+          type: integer
+        unitPrice:
+          type: integer
+          description: قیمت واحد به تومان
+        totalPrice:
+          type: integer
+          description: قیمت کل ردیف به تومان
+        createdAt:
+          type: string
+          format: date-time
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderNumber:
+          type: string
+        userId:
+          type: integer
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        paymentStatus:
+          $ref: "#/components/schemas/PaymentStatus"
+        subtotal:
+          type: integer
+          description: مبلغ جزء به تومان
+        discountAmount:
+          type: integer
+          description: تخفیف به تومان
+        shippingCost:
+          type: integer
+          description: هزینه ارسال به تومان
+        totalAmount:
+          type: integer
+          description: مبلغ نهایی به تومان
+        addressId:
+          type: integer
+          nullable: true
+        recipientName:
+          type: string
+        phone:
+          type: string
+        province:
+          type: string
+        city:
+          type: string
+        postalCode:
+          type: string
+        shippingAddress:
+          type: string
+        plaque:
+          type: string
+          nullable: true
+        unit:
+          type: string
+          nullable: true
+        shippingMethod:
+          type: string
+          nullable: true
+        trackingCode:
+          type: string
+          nullable: true
+        customerNote:
+          type: string
+          nullable: true
+        adminNote:
+          type: string
+          nullable: true
+        cancelReason:
+          type: string
+          nullable: true
+        reservationExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        shippedAt:
+          type: string
+          format: date-time
+          nullable: true
+        deliveredAt:
+          type: string
+          format: date-time
+          nullable: true
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Payment:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: integer
+        provider:
+          type: string
+          enum:
+            [
+              MOCK,
+              ZARINPAL,
+              ZIBAL,
+              IDPAY,
+              MELLAT,
+              SAMAN,
+              SADAD,
+              PASARGAD,
+              PARSIAN,
+              IRANKISH,
+              MANUAL,
+            ]
+        status:
+          $ref: "#/components/schemas/PaymentStatus"
+        amount:
+          type: integer
+          description: مبلغ پرداخت به تومان
+        authority:
+          type: string
+          nullable: true
+        transactionId:
+          type: string
+          nullable: true
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        failedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    OrderSingleResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          allOf:
+            - $ref: "#/components/schemas/Order"
+          properties:
+            payments:
+              type: array
+              items:
+                $ref: "#/components/schemas/Payment"
+
+    AdminOrder:
+      allOf:
+        - $ref: "#/components/schemas/Order"
+      properties:
+        user:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            email:
+              type: string
+              format: email
+
+    OrderListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+
+    AdminOrderListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminOrder"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+
+    AdminOrderSingleResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          allOf:
+            - $ref: "#/components/schemas/AdminOrder"
+          properties:
+            payments:
+              type: array
+              items:
+                $ref: "#/components/schemas/Payment"
+
+    CreateOrderRequest:
+      type: object
+      required: [addressId, items]
+      properties:
+        addressId:
+          type: integer
+          minimum: 1
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [variantId, quantity]
+            properties:
+              variantId:
+                type: integer
+                minimum: 1
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 99
+        customerNote:
+          type: string
+          maxLength: 2000
+          nullable: true
+
+    OrderMutationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/Order"
+
+    UpdateOrderStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+        trackingCode:
+          type: string
+          maxLength: 100
+        adminNote:
+          type: string
+          maxLength: 2000
+
+    CreatePaymentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            payment:
+              $ref: "#/components/schemas/Payment"
+            redirectUrl:
+              type: string
+              format: uri
+            token:
+              type: string
+              nullable: true
+            expiresAt:
+              type: string
+              format: date-time
+              nullable: true
+
+    VerifyPaymentRequest:
+      type: object
+      required: [paymentId, token, outcome]
+      properties:
+        paymentId:
+          type: integer
+          minimum: 1
+        token:
+          type: string
+        outcome:
+          type: string
+          enum: [SUCCESS, FAILED, CANCELLED]
+          description: نتیجه callback در Mock Gateway
+
+    VerifyPaymentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: true

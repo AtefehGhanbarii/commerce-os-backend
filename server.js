@@ -1,4 +1,7 @@
 require("dotenv").config();
+const fs = require("fs");
+const swaggerUi = require("swagger-ui-express");
+const YAML = require("yaml");
 
 const express = require("express");
 const cors = require("cors");
@@ -13,10 +16,19 @@ const authRoutes = require("./src/routes/auth.routes");
 const addressRoutes = require("./src/routes/address.routes");
 const orderRoutes = require("./src/routes/order.routes");
 const paymentRoutes = require("./src/routes/payment.routes");
+const adminRoutes = require("./src/routes/admin.routes");
 
 const prisma = require("./src/lib/prisma");
 
 const app = express();
+
+// ============================================
+// SWAGGER DOCUMENTATION
+// ============================================
+
+const swaggerDocument = YAML.parse(
+  fs.readFileSync(path.join(__dirname, "docs", "openapi.yaml"), "utf8"),
+);
 
 // ============================================
 // CORS
@@ -37,6 +49,21 @@ app.use(express.json());
 app.use(cookieParser());
 
 // ============================================
+// SWAGGER UI
+// ============================================
+
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerDocument, {
+    customSiteTitle: "Commerce OS API Documentation",
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+  }),
+);
+
+// ============================================
 // STATIC FILES
 // ============================================
 
@@ -55,6 +82,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/addresses", addressRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/admin", adminRoutes);
 
 // ============================================
 // 404 HANDLER

@@ -43,6 +43,16 @@ async function getAllOrders(req, res) {
   });
 }
 
+// GET /api/orders/admin/:id
+async function getAdminOrderById(req, res) {
+  const order = await orderService.getAdminOrderById(req.params.id);
+
+  return res.status(200).json({
+    success: true,
+    data: order,
+  });
+}
+
 // PATCH /api/orders/admin/:id/status
 async function updateOrderStatus(req, res) {
   const order = await orderService.updateOrderStatus(req.params.id, req.body);
@@ -59,5 +69,6 @@ module.exports = {
   getUserOrders,
   getUserOrderById,
   getAllOrders,
+  getAdminOrderById,
   updateOrderStatus,
 };
