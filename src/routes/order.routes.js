@@ -14,6 +14,7 @@ router.use(authenticateToken);
 // Customer routes
 router.post("/", orderController.createOrder);
 router.get("/", orderController.getUserOrders);
+router.get("/stats", orderController.getUserOrderStats);
 router.get("/:id", orderController.getUserOrderById);
 
 // Admin routes

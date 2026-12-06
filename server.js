@@ -17,6 +17,10 @@ const addressRoutes = require("./src/routes/address.routes");
 const orderRoutes = require("./src/routes/order.routes");
 const paymentRoutes = require("./src/routes/payment.routes");
 const adminRoutes = require("./src/routes/admin.routes");
+const {
+  startOrderExpirationJob,
+  stopOrderExpirationJob,
+} = require("./src/jobs/order-expiration.job");
 
 const prisma = require("./src/lib/prisma");
 
@@ -121,6 +125,7 @@ const PORT = process.env.PORT || 4000;
 
 const server = app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  startOrderExpirationJob();
 });
 
 // ============================================
@@ -129,6 +134,8 @@ const server = app.listen(PORT, () => {
 
 async function shutdown() {
   console.log("Shutting down server...");
+
+  stopOrderExpirationJob();
 
   server.close(async () => {
     try {

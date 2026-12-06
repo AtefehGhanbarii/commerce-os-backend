@@ -376,6 +376,41 @@ async function getUserOrders(userId, query = {}) {
 }
 
 // ============================================
+// GET USER ORDER STATISTICS
+// ============================================
+
+async function getUserOrderStats(userId) {
+  const groupedOrders = await prisma.order.groupBy({
+    by: ["status"],
+    where: {
+      userId,
+    },
+    _count: {
+      _all: true,
+    },
+  });
+
+  const stats = {
+    total: 0,
+    PENDING_PAYMENT: 0,
+    CONFIRMED: 0,
+    PROCESSING: 0,
+    SHIPPED: 0,
+    DELIVERED: 0,
+    CANCELLED: 0,
+  };
+
+  for (const item of groupedOrders) {
+    stats[item.status] = item._count._all;
+    stats.total += item._count._all;
+  }
+
+  stats.ACTIVE = stats.CONFIRMED + stats.PROCESSING + stats.SHIPPED;
+
+  return stats;
+}
+
+// ============================================
 // GET USER ORDER BY ID
 // ============================================
 
@@ -729,6 +764,7 @@ async function updateOrderStatus(orderId, data) {
 module.exports = {
   createOrder,
   getUserOrders,
+  getUserOrderStats,
   getUserOrderById,
   getAllOrders,
   getAdminOrderById,

@@ -22,6 +22,16 @@ async function getUserOrders(req, res) {
   });
 }
 
+// GET /api/orders/stats
+async function getUserOrderStats(req, res) {
+  const stats = await orderService.getUserOrderStats(req.user.id);
+
+  return res.status(200).json({
+    success: true,
+    data: stats,
+  });
+}
+
 // GET /api/orders/:id
 async function getUserOrderById(req, res) {
   const order = await orderService.getUserOrderById(req.params.id, req.user.id);
@@ -67,6 +77,7 @@ async function updateOrderStatus(req, res) {
 module.exports = {
   createOrder,
   getUserOrders,
+  getUserOrderStats,
   getUserOrderById,
   getAllOrders,
   getAdminOrderById,
