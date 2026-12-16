@@ -252,7 +252,11 @@ function validateSpecifications(specifications) {
 }
 
 const productDetailsInclude = {
-  category: true,
+  category: {
+    include: {
+      parent: true,
+    },
+  },
   brand: true,
 
   variants: {
