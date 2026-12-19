@@ -22,6 +22,28 @@ router.get("/", productController.getProducts);
 // دریافت جزئیات محصول منتشرشده
 router.get("/:id", productController.getProductById);
 
+const reviewController = require("../controllers/review.controller");
+
+// ============================================
+// PRODUCT REVIEW ROUTES
+// ============================================
+
+// دریافت نظر کاربر فعلی برای محصول (نیازمند ورود)
+router.get(
+  "/:id/reviews/mine",
+  authenticateToken,
+  reviewController.getMyProductReview,
+);
+
+// دریافت نظرات تأییدشده محصول
+router.get("/:id/reviews", reviewController.getProductReviews);
+
+// ثبت نظر (نیازمند ورود)
+router.post("/:id/reviews", authenticateToken, reviewController.createReview);
+
+// ویرایش نظر خود کاربر
+router.put("/:id/reviews", authenticateToken, reviewController.updateReview);
+
 // ============================================
 // ADMIN ROUTES
 // ============================================
