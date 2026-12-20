@@ -10,5 +10,6 @@ const router = express.Router();
 router.use(authenticateToken, authorizeAdmin);
 
 router.get("/dashboard", adminController.getDashboard);
+router.get("/customers", adminController.getCustomers);
 
 module.exports = router;
