@@ -17,6 +17,7 @@ CREATE TABLE "ShippingMethod" (
 
 CREATE UNIQUE INDEX "ShippingMethod_code_key" ON "ShippingMethod"("code");
 CREATE INDEX "ShippingMethod_isActive_sortOrder_idx" ON "ShippingMethod"("isActive", "sortOrder");
+CREATE UNIQUE INDEX "ShippingMethod_single_default_idx" ON "ShippingMethod"("isDefault") WHERE "isDefault" = true;
 
 ALTER TABLE "Order" ADD COLUMN "shippingMethodId" INTEGER;
 
