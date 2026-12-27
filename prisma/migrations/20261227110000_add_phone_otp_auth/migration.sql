@@ -32,7 +32,7 @@ WITH normalized_addresses AS (
     CASE
       WHEN normalized_phone ~ '^09[0-9]{9}$' THEN '+98' || substring(normalized_phone FROM 2)
       WHEN normalized_phone ~ '^989[0-9]{9}$' THEN '+' || normalized_phone
-      WHEN normalized_phone ~ '^\\+989[0-9]{9}$' THEN normalized_phone
+      WHEN normalized_phone ~ '^\+989[0-9]{9}$' THEN normalized_phone
       ELSE NULL
     END AS phone
   FROM (
