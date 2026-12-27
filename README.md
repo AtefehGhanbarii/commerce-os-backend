@@ -134,6 +134,7 @@ JWT_EXPIRES_IN="1d"
 PORT=4000
 CLIENT_URL="http://localhost:3000"
 OTP_HASH_SECRET="a-separate-long-random-secret"
+PAYMENT_CREDENTIALS_KEY="base64-encoded-32-byte-key"
 SMS_PROVIDER=mock
 KAVENEGAR_API_KEY=
 KAVENEGAR_VERIFY_TEMPLATE=
@@ -143,7 +144,7 @@ For local development, keep `SMS_PROVIDER=mock`; the OTP is returned only in the
 
 To enable real SMS delivery, create a Kavenegar account, obtain an API key, and create an approved VerifyLookup template that accepts the OTP in `token`. Then set `SMS_PROVIDER=kavenegar`, `KAVENEGAR_API_KEY`, and the exact approved template name in `KAVENEGAR_VERIFY_TEMPLATE`. Keep these values server-side and never commit them. Production rejects mock delivery.
 
-Never commit your actual `.env` file or production secrets.
+Generate the payment credential encryption key with `openssl rand -base64 32`. Set it as `PAYMENT_CREDENTIALS_KEY`; the admin payment-gateway settings API uses it to encrypt gateway credentials at rest. Never change or lose this key after saving credentials, or those credentials cannot be decrypted. Never commit your actual `.env` file or production secrets.
 
 ### Database Setup
 
@@ -192,7 +193,7 @@ All endpoints are prefixed with `/api`.
 | Inventory      | `/inventory`  | Inventory and stock management             |
 | Addresses      | `/addresses`  | Customer address management                |
 | Orders         | `/orders`     | Customer orders and admin order management |
-| Payments       | `/payments`   | Payment creation and verification          |
+| Payments       | `/payments`   | Payment creation and verification          |\n| Admin          | `/admin/payment-gateways` | List, create and update payment gateway configurations (admin only) |
 
 Access restrictions are enforced by the backend according to the endpoint and user role.
 
@@ -213,7 +214,7 @@ The payment module uses a gateway adapter architecture to keep payment processin
 
 This design makes it possible to integrate different payment providers without coupling the order service to a specific gateway implementation.
 
-A mock gateway is available for development and testing.
+A mock gateway is available for development and testing. Admins can manage gateway configurations from the dashboard. Provider configurations may be prepared in advance, but a provider cannot be activated until its gateway adapter is implemented. Gateway credentials are encrypted with AES-256-GCM using `PAYMENT_CREDENTIALS_KEY`; the API never returns stored secrets.
 
 ## Related Project
 
