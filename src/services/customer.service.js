@@ -134,6 +134,7 @@ async function getCustomerDetails(customerId, query = {}) {
       id: true,
       name: true,
       email: true,
+      phone: true,
       createdAt: true,
       _count: {
         select: { orders: true },
@@ -193,6 +194,7 @@ async function getCustomerDetails(customerId, query = {}) {
       id: customer.id,
       name: customer.name,
       email: customer.email,
+      phone: customer.phone,
       createdAt: customer.createdAt,
       totalOrders: customer._count.orders,
       totalPurchases: purchaseAggregate._sum.totalAmount ?? 0,
