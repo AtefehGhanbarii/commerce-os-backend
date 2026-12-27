@@ -4,7 +4,6 @@ const { randomBytes } = require("crypto");
 const prisma = require("../lib/prisma");
 
 const RESERVATION_MINUTES = 15;
-const SHIPPING_COST = 0;
 const MAX_ORDER_ITEMS = 50;
 const MAX_ITEM_QUANTITY = 99;
 
@@ -115,6 +114,25 @@ async function createOrder(userId, data) {
 
       if (!address) {
         throw createError("آدرس انتخاب‌شده پیدا نشد.", 404);
+      }
+
+      // Resolve the selected active shipping method from the database.
+      const requestedShippingMethodId = data.shippingMethodId
+        ? parsePositiveId(data.shippingMethodId, "شناسه روش ارسال")
+        : null;
+      const shippingMethod = await tx.shippingMethod.findFirst({
+        where: requestedShippingMethodId
+          ? { id: requestedShippingMethodId, isActive: true }
+          : { isActive: true, isDefault: true },
+      });
+
+      if (!shippingMethod) {
+        throw createError(
+          requestedShippingMethodId
+            ? "روش ارسال انتخاب‌شده در دسترس نیست."
+            : "روش ارسال پیش‌فرض تنظیم نشده است.",
+          requestedShippingMethodId ? 400 : 503,
+        );
       }
 
       const variantIds = items
@@ -250,7 +268,8 @@ async function createOrder(userId, data) {
 
       // 5. Calculate final amount on backend.
       const discountAmount = 0;
-      const totalAmount = subtotal - discountAmount + SHIPPING_COST;
+      const shippingCost = shippingMethod.price;
+      const totalAmount = subtotal - discountAmount + shippingCost;
 
       if (!Number.isSafeInteger(totalAmount) || totalAmount < 0) {
         throw createError("مبلغ نهایی سفارش معتبر نیست.");
@@ -285,7 +304,9 @@ async function createOrder(userId, data) {
 
           subtotal,
           discountAmount,
-          shippingCost: SHIPPING_COST,
+          shippingCost,
+          shippingMethodId: shippingMethod.id,
+          shippingMethod: shippingMethod.name,
           totalAmount,
 
           addressId: address.id,
@@ -308,6 +329,9 @@ async function createOrder(userId, data) {
         },
         include: {
           items: true,
+          shippingMethodConfig: {
+            select: { id: true, code: true, name: true, carrier: true, price: true, minDays: true, maxDays: true },
+          },
         },
       });
 
