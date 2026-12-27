@@ -84,4 +84,4 @@ async function deactivateShippingMethod(id) {
   return prisma.shippingMethod.update({ where: { id: methodId }, data: { isActive: false } });
 }
 
-module.exports = { getActiveShippingMethods, getAdminShippingMethods, createShippingMethod, updateShippingMethod, deactivateShippingMethod };
+module.exports = { getActiveShippingMethods, getAdminShippingMethods, createShippingMethod, updateShippingMethod, deactivateShippingMethod, validateShippingMethodInput: validate, parseShippingMethodId: parseId };
