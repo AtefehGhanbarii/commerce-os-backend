@@ -20,6 +20,8 @@ Built with Node.js, Express, PostgreSQL, and Prisma, this backend provides RESTf
 ### Authentication & Authorization
 
 - User registration and login
+- Phone-first OTP login and password recovery
+- Kavenegar VerifyLookup SMS provider adapter (development mock remains available)
 - Password hashing with bcrypt
 - JWT authentication stored in HTTP-only cookies
 - Role-based access control (`USER` / `ADMIN`)
@@ -131,9 +133,15 @@ JWT_SECRET="your-secure-secret"
 JWT_EXPIRES_IN="1d"
 PORT=4000
 CLIENT_URL="http://localhost:3000"
+OTP_HASH_SECRET="a-separate-long-random-secret"
+SMS_PROVIDER=mock
+KAVENEGAR_API_KEY=
+KAVENEGAR_VERIFY_TEMPLATE=
 ```
 
-Add any additional variables required by the payment configuration in `.env.example`.
+For local development, keep `SMS_PROVIDER=mock`; the OTP is returned only in the development response.
+
+To enable real SMS delivery, create a Kavenegar account, obtain an API key, and create an approved VerifyLookup template that accepts the OTP in `token`. Then set `SMS_PROVIDER=kavenegar`, `KAVENEGAR_API_KEY`, and the exact approved template name in `KAVENEGAR_VERIFY_TEMPLATE`. Keep these values server-side and never commit them. Production rejects mock delivery.
 
 Never commit your actual `.env` file or production secrets.
 
