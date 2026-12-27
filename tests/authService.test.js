@@ -36,6 +36,7 @@ test("ورود با اطلاعات صحیح باید کاربر و توکن بر
       id: fakeUser.id,
       name: fakeUser.name,
       email: fakeUser.email,
+      phone: null,
       role: fakeUser.role,
       createdAt: fakeUser.createdAt,
     });
