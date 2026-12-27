@@ -181,7 +181,9 @@ test("کد منقضی‌شده قابل استفاده نیست و از ذخیر
 
 test("کد با هدف متفاوت برای ورود پذیرفته نمی‌شود", async () => {
   const h = createHarness();
+  const originalFindUser = prisma.user.findUnique;
   try {
+    prisma.user.findUnique = async () => ({ id: 1, phoneVerifiedAt: new Date() });
     const requested = await otpService.requestOtp("09123456789", "PASSWORD_RESET");
 
     await assert.rejects(
@@ -190,6 +192,7 @@ test("کد با هدف متفاوت برای ورود پذیرفته نمی‌ش
     );
     assert.ok(h.record);
   } finally {
+    prisma.user.findUnique = originalFindUser;
     h.restore();
   }
 });
