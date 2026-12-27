@@ -1,7 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const crypto = require("node:crypto");
-
 const prisma = require("../src/lib/prisma");
 const smsService = require("../src/services/sms.service");
 const otpService = require("../src/services/otp.service");
