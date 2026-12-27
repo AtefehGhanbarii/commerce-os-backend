@@ -148,7 +148,7 @@ function createPaymentGatewayAdminService({ prisma }) {
 
     const provider = data.provider ?? current.provider;
     const isActive = data.isActive ?? current.isActive;
-    const isDefault = data.isDefault ?? current.isDefault;
+    const isDefault = data.isActive === false ? false : (data.isDefault ?? current.isDefault);
 
     if (isActive && !adapters[provider]) {
       throw createError("آداپتور این درگاه هنوز پیاده‌سازی نشده است؛ فعلاً نمی‌توان آن را فعال کرد.");
