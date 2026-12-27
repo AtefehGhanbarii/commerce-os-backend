@@ -16,6 +16,7 @@ const authRoutes = require("./src/routes/auth.routes");
 const addressRoutes = require("./src/routes/address.routes");
 const orderRoutes = require("./src/routes/order.routes");
 const paymentRoutes = require("./src/routes/payment.routes");
+const shippingMethodRoutes = require("./src/routes/shipping-method.routes");
 const adminRoutes = require("./src/routes/admin.routes");
 const reviewRoutes = require("./src/routes/review.routes");
 const {
@@ -87,6 +88,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/addresses", addressRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/shipping-methods", shippingMethodRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/reviews", reviewRoutes);
 
