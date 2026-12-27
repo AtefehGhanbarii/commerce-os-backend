@@ -74,7 +74,7 @@ test("درخواست کد، کد شش‌رقمی برمی‌گرداند اما 
   try {
     const result = await otpService.requestOtp("09123456789");
 
-    assert.match(result.developmentCode, /^\\d{6}$/);
+    assert.match(result.developmentCode, /^\d{6}$/);
     assert.equal(result.phone, "+989123456789");
     assert.equal(result.expiresIn, 120);
     assert.notEqual(h.record.codeHash, result.developmentCode);
