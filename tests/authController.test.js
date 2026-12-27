@@ -299,3 +299,92 @@ test("در صورت خطای ابطال نشست باید خطا به next من�
     authService.revokeUserSessions = originalRevokeUserSessions;
   }
 });
+
+test("درخواست کد ورود باید سرویس OTP را با هدف LOGIN فراخوانی کند", async () => {
+  const originalRequestOtp = authService.requestPhoneOtp;
+  try {
+    let received;
+    authService.requestPhoneOtp = async (...args) => {
+      received = args;
+      return { phone: "+989123456789", expiresIn: 120, accepted: true, developmentCode: "123456" };
+    };
+
+    const req = { body: { phone: "09123456789" } };
+    const res = createMockResponse();
+    await authController.requestOtp(req, res, () => {});
+
+    assert.deepEqual(received, ["09123456789", "LOGIN"]);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.responseBody.data.developmentCode, "123456");
+  } finally {
+    authService.requestPhoneOtp = originalRequestOtp;
+  }
+});
+
+test("تأیید کد باید کوکی ورود را تنظیم کند", async () => {
+  const originalVerifyOtp = authService.verifyPhoneOtp;
+  const fakeResult = {
+    user: { id: 12, name: "Test", phone: "+989123456789", role: "USER" },
+    token: "otp-jwt-token",
+  };
+  try {
+    let received;
+    authService.verifyPhoneOtp = async (...args) => {
+      received = args;
+      return fakeResult;
+    };
+
+    const req = { body: { phone: "09123456789", code: "123456", name: "Test" } };
+    const res = createMockResponse();
+    await authController.verifyOtp(req, res, () => {});
+
+    assert.deepEqual(received, ["09123456789", "123456", "Test"]);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.responseBody.data.user, fakeResult.user);
+    assert.equal(res.cookieData.name, AUTH_COOKIE_NAME);
+    assert.equal(res.cookieData.value, "otp-jwt-token");
+  } finally {
+    authService.verifyPhoneOtp = originalVerifyOtp;
+  }
+});
+
+test("درخواست بازیابی رمز باید هدف PASSWORD_RESET را به سرویس بدهد", async () => {
+  const originalRequestOtp = authService.requestPhoneOtp;
+  try {
+    let received;
+    authService.requestPhoneOtp = async (...args) => {
+      received = args;
+      return { phone: "+989123456789", expiresIn: 120, accepted: true, developmentCode: "654321" };
+    };
+
+    const req = { body: { phone: "09123456789" } };
+    const res = createMockResponse();
+    await authController.requestPasswordReset(req, res, () => {});
+
+    assert.deepEqual(received, ["09123456789", "PASSWORD_RESET"]);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.responseBody.data.developmentCode, "654321");
+  } finally {
+    authService.requestPhoneOtp = originalRequestOtp;
+  }
+});
+
+test("تغییر رمز با ورودی معتبر باید سرویس بازیابی را فراخوانی کند", async () => {
+  const originalResetPassword = authService.resetPasswordWithOtp;
+  try {
+    let received;
+    authService.resetPasswordWithOtp = async (...args) => {
+      received = args;
+      return { message: "رمز عبور با موفقیت تغییر کرد." };
+    };
+
+    const req = { body: { phone: "09123456789", code: "123456", newPassword: "NewPass123" } };
+    const res = createMockResponse();
+    await authController.resetPassword(req, res, () => {});
+
+    assert.deepEqual(received, ["09123456789", "123456", "NewPass123"]);
+    assert.equal(res.statusCode, 200);
+  } finally {
+    authService.resetPasswordWithOtp = originalResetPassword;
+  }
+});
