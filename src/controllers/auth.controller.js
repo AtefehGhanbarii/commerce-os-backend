@@ -30,11 +30,12 @@ async function register(req, res, next) {
 async function login(req, res, next) {
   try {
     const { email, phone, password } = req.body;
-    if (typeof password !== "string" || !password ||
-        (typeof email !== "string" && typeof phone !== "string")) {
+    const hasPhone = typeof phone === "string" && phone.trim().length > 0;
+    const hasEmail = typeof email === "string" && email.trim().length > 0;
+    if (typeof password !== "string" || !password || (!hasPhone && !hasEmail)) {
       return res.status(400).json({ message: "شماره موبایل یا ایمیل و رمز عبور الزامی است." });
     }
-    const result = typeof phone === "string"
+    const result = hasPhone
       ? await authService.loginWithPhonePassword(phone, password)
       : await authService.loginUser({ email, password });
     setAuthCookie(res, result);
