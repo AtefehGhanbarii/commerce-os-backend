@@ -103,6 +103,119 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
 
+  /auth/otp/request:
+    post:
+      tags: [Authentication]
+      summary: درخواست کد یک‌بارمصرف ورود یا ثبت‌نام
+      operationId: requestPhoneOtp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhoneRequest"
+      responses:
+        "200":
+          description: درخواست پذیرفته شد؛ در حالت توسعه ممکن است کد آزمایشی برگردد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpRequestResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          description: محدودیت ارسال مجدد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/otp/verify:
+    post:
+      tags: [Authentication]
+      summary: تأیید کد و ورود یا ثبت‌نام با شماره موبایل
+      operationId: verifyPhoneOtp
+      description: در پاسخ موفق، کوکی HttpOnly نشست کاربر تنظیم می‌شود.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyPhoneOtpRequest"
+      responses:
+        "200":
+          description: شماره تأیید و کاربر وارد شد
+          headers:
+            Set-Cookie:
+              description: کوکی HttpOnly نشست کاربر
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: تعداد تلاش‌های مجاز تمام شده است
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/password/forgot:
+    post:
+      tags: [Authentication]
+      summary: درخواست کد بازیابی رمز عبور
+      operationId: requestPasswordReset
+      description: پاسخ عمومی است تا وجود یا عدم وجود حساب مشخص نشود.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhoneRequest"
+      responses:
+        "200":
+          description: درخواست پذیرفته شد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpRequestResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          description: محدودیت ارسال مجدد
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/password/reset:
+    post:
+      tags: [Authentication]
+      summary: تغییر رمز عبور با کد پیامکی
+      operationId: resetPasswordWithOtp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: رمز عبور تغییر کرد و نشست‌های قبلی باطل شدند
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /auth/me:
     get:
       tags: [Authentication]
@@ -1263,6 +1376,10 @@ components:
         email:
           type: string
           format: email
+          nullable: true
+        phone:
+          type: string
+          nullable: true
         role:
           type: string
           enum: [USER, ADMIN]
@@ -1286,14 +1403,76 @@ components:
 
     LoginRequest:
       type: object
-      required: [email, password]
+      required: [password]
+      anyOf:
+        - required: [email]
+        - required: [phone]
       properties:
         email:
           type: string
           format: email
+          nullable: true
+        phone:
+          type: string
+          example: "09123456789"
         password:
           type: string
           minLength: 1
+
+    PhoneRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          example: "09123456789"
+
+    VerifyPhoneOtpRequest:
+      type: object
+      required: [phone, code]
+      properties:
+        phone:
+          type: string
+          example: "09123456789"
+        code:
+          type: string
+          pattern: "^\\d{6}$"
+        name:
+          type: string
+          maxLength: 100
+          description: نام اختیاری برای ساخت حساب جدید
+
+    OtpRequestResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            phone:
+              type: string
+            expiresIn:
+              type: integer
+              example: 120
+            accepted:
+              type: boolean
+            developmentCode:
+              type: string
+              description: فقط در محیط توسعه با ارائه‌دهنده mock برگردانده می‌شود
+
+    ResetPasswordRequest:
+      type: object
+      required: [phone, code, newPassword]
+      properties:
+        phone:
+          type: string
+        code:
+          type: string
+          pattern: "^\\d{6}$"
+        newPassword:
+          type: string
+          minLength: 8
 
     UserMessageResponse:
       type: object
