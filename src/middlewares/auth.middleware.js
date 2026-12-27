@@ -36,6 +36,7 @@ async function authenticateToken(req, res, next) {
         id: true,
         name: true,
         email: true,
+        phone: true,
         role: true,
         tokenVersion: true,
       },
@@ -57,6 +58,7 @@ async function authenticateToken(req, res, next) {
       id: user.id,
       name: user.name,
       email: user.email,
+      phone: user.phone,
       role: user.role,
     };
 
