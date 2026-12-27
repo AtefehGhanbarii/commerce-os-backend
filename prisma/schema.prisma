@@ -105,6 +105,7 @@ model PhoneOtp {
   id         Int      @id @default(autoincrement())
   phone      String   @unique
   codeHash   String
+  purpose    String   @default("LOGIN")
   expiresAt  DateTime
   attempts   Int      @default(0)
   lastSentAt DateTime
