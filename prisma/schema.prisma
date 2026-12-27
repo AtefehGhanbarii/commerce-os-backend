@@ -208,6 +208,7 @@ model Order {
   @@index([paymentStatus])
   @@index([createdAt])
   @@index([reservationExpiresAt])
+  @@index([shippingMethodId])
 }
 
 // ============================================
