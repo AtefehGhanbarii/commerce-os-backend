@@ -82,7 +82,11 @@ async function requestPasswordReset(req, res, next) {
     const result = await authService.requestPhoneOtp(phone, "PASSWORD_RESET");
     return res.status(200).json({
       message: "در صورت وجود حساب تأییدشده، کد بازیابی ارسال می‌شود.",
-      data: {\n        phone: result.phone,\n        expiresIn: result.expiresIn,\n        ...(result.developmentCode ? { developmentCode: result.developmentCode } : {}),\n      },
+      data: {
+        phone: result.phone,
+        expiresIn: result.expiresIn,
+        ...(result.developmentCode ? { developmentCode: result.developmentCode } : {}),
+      },
     });
   } catch (error) {
     next(error);
