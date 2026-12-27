@@ -6,10 +6,11 @@ const { authorizeAdmin } = require("../middlewares/authorizeAdmin");
 
 const router = express.Router();
 
-// تمام APIهای این مسیر فقط برای کاربران ادمین قابل دسترسی هستند.
 router.use(authenticateToken, authorizeAdmin);
 
 router.get("/dashboard", adminController.getDashboard);
 router.get("/customers", adminController.getCustomers);
+router.get("/customers/:id", adminController.getCustomerDetails);
+router.get("/analytics", adminController.getAnalytics);
 
 module.exports = router;

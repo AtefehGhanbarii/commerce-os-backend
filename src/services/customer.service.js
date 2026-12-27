@@ -6,6 +6,16 @@ function createError(message, statusCode = 400) {
   return error;
 }
 
+function parsePositiveId(value, fieldName = "شناسه مشتری") {
+  const id = Number(value);
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw createError(`${fieldName} معتبر نیست.`);
+  }
+
+  return id;
+}
+
 function parsePagination(value, defaultValue, maxValue) {
   const parsed = Number(value);
 
@@ -39,18 +49,8 @@ async function getCustomers(query = {}) {
     ...(search
       ? {
           OR: [
-            {
-              name: {
-                contains: search,
-                mode: "insensitive",
-              },
-            },
-            {
-              email: {
-                contains: search,
-                mode: "insensitive",
-              },
-            },
+            { name: { contains: search, mode: "insensitive" } },
+            { email: { contains: search, mode: "insensitive" } },
           ],
         }
       : {}),
@@ -59,9 +59,7 @@ async function getCustomers(query = {}) {
   const [customers, total] = await prisma.$transaction([
     prisma.user.findMany({
       where,
-      orderBy: {
-        createdAt: "desc",
-      },
+      orderBy: { createdAt: "desc" },
       skip: (page - 1) * limit,
       take: limit,
       select: {
@@ -70,22 +68,15 @@ async function getCustomers(query = {}) {
         email: true,
         createdAt: true,
         _count: {
-          select: {
-            orders: true,
-          },
+          select: { orders: true },
         },
         orders: {
           take: 1,
-          orderBy: {
-            createdAt: "desc",
-          },
-          select: {
-            createdAt: true,
-          },
+          orderBy: { createdAt: "desc" },
+          select: { createdAt: true },
         },
       },
     }),
-
     prisma.user.count({ where }),
   ]);
 
@@ -96,14 +87,10 @@ async function getCustomers(query = {}) {
       ? await prisma.order.groupBy({
           by: ["userId"],
           where: {
-            userId: {
-              in: customerIds,
-            },
+            userId: { in: customerIds },
             paymentStatus: "SUCCESS",
           },
-          _sum: {
-            totalAmount: true,
-          },
+          _sum: { totalAmount: true },
         })
       : [];
 
@@ -111,18 +98,104 @@ async function getCustomers(query = {}) {
     purchaseAggregates.map((item) => [item.userId, item._sum.totalAmount ?? 0]),
   );
 
-  const data = customers.map((customer) => ({
-    id: customer.id,
-    name: customer.name,
-    email: customer.email,
-    createdAt: customer.createdAt,
-    totalOrders: customer._count.orders,
-    totalPurchases: purchaseTotals.get(customer.id) ?? 0,
-    lastOrderAt: customer.orders[0]?.createdAt ?? null,
-  }));
+  return {
+    customers: customers.map((customer) => ({
+      id: customer.id,
+      name: customer.name,
+      email: customer.email,
+      createdAt: customer.createdAt,
+      totalOrders: customer._count.orders,
+      totalPurchases: purchaseTotals.get(customer.id) ?? 0,
+      lastOrderAt: customer.orders[0]?.createdAt ?? null,
+    })),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+}
+
+async function getCustomerDetails(customerId, query = {}) {
+  const id = parsePositiveId(customerId);
+  const page = parsePagination(query.page, 1, 100000);
+  const limit = parsePagination(query.limit, 10, 50);
+
+  const customer = await prisma.user.findFirst({
+    where: {
+      id,
+      role: "USER",
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      createdAt: true,
+      _count: {
+        select: { orders: true },
+      },
+      orders: {
+        take: 1,
+        orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+      },
+    },
+  });
+
+  if (!customer) {
+    throw createError("مشتری موردنظر پیدا نشد.", 404);
+  }
+
+  const orderWhere = { userId: id };
+
+  const [orders, total, purchaseAggregate] = await Promise.all([
+    prisma.order.findMany({
+      where: orderWhere,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        paymentStatus: true,
+        totalAmount: true,
+        createdAt: true,
+        items: {
+          select: {
+            id: true,
+            productTitle: true,
+            quantity: true,
+            totalPrice: true,
+            imageUrl: true,
+          },
+        },
+      },
+    }),
+    prisma.order.count({ where: orderWhere }),
+    prisma.order.aggregate({
+      where: {
+        userId: id,
+        paymentStatus: "SUCCESS",
+      },
+      _sum: {
+        totalAmount: true,
+      },
+    }),
+  ]);
 
   return {
-    customers: data,
+    customer: {
+      id: customer.id,
+      name: customer.name,
+      email: customer.email,
+      createdAt: customer.createdAt,
+      totalOrders: customer._count.orders,
+      totalPurchases: purchaseAggregate._sum.totalAmount ?? 0,
+      lastOrderAt: customer.orders[0]?.createdAt ?? null,
+    },
+    orders,
     pagination: {
       page,
       limit,
@@ -134,4 +207,5 @@ async function getCustomers(query = {}) {
 
 module.exports = {
   getCustomers,
+  getCustomerDetails,
 };
