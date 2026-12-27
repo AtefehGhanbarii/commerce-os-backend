@@ -63,7 +63,7 @@ async function requestOtp(rawPhone, purpose = "LOGIN") {
     phone,
     expiresIn: OTP_TTL_MS / 1000,
     accepted: true,
-    ...(process.env.NODE_ENV !== "production" && process.env.SMS_PROVIDER === "mock" ? { developmentCode: code } : {}),
+    ...(process.env.NODE_ENV !== "production" && (process.env.SMS_PROVIDER || "mock") === "mock" ? { developmentCode: code } : {}),
   };
 }
 
