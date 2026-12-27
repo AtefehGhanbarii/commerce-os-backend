@@ -20,7 +20,7 @@ function getHashSecret() {
 }
 
 function hashCode(phone, code) {
-  return crypto.createHmac("sha256", getHashSecret()).update(\`\${phone}:\${code}\`).digest("hex");
+  return crypto.createHmac("sha256", getHashSecret()).update(`${phone}:${code}`).digest("hex");
 }
 
 async function requestOtp(rawPhone, purpose = "LOGIN") {
