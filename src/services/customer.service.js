@@ -50,7 +50,8 @@ async function getCustomers(query = {}) {
       ? {
           OR: [
             { name: { contains: search, mode: "insensitive" } },
-            { email: { contains: search, mode: "insensitive" } },\n            { phone: { contains: search } },
+            { email: { contains: search, mode: "insensitive" } },
+            { phone: { contains: search } },
           ],
         }
       : {}),
@@ -66,6 +67,7 @@ async function getCustomers(query = {}) {
         id: true,
         name: true,
         email: true,
+        phone: true,
         createdAt: true,
         _count: {
           select: { orders: true },
@@ -103,6 +105,7 @@ async function getCustomers(query = {}) {
       id: customer.id,
       name: customer.name,
       email: customer.email,
+      phone: customer.phone,
       createdAt: customer.createdAt,
       totalOrders: customer._count.orders,
       totalPurchases: purchaseTotals.get(customer.id) ?? 0,
