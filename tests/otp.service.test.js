@@ -163,6 +163,54 @@ test("شماره موبایل نامعتبر پذیرفته نمی‌شود", as
   }
 });
 
+test("کد منقضی‌شده قابل استفاده نیست و از ذخیره حذف می‌شود", async () => {
+  const h = createHarness();
+  try {
+    const requested = await otpService.requestOtp("09123456789");
+    h.record.expiresAt = new Date(Date.now() - 1000);
+
+    await assert.rejects(
+      otpService.consumeOtp("09123456789", requested.developmentCode),
+      (error) => error.statusCode === 401 && /مهلت کد/.test(error.message),
+    );
+    assert.equal(h.record, null);
+  } finally {
+    h.restore();
+  }
+});
+
+test("کد با هدف متفاوت برای ورود پذیرفته نمی‌شود", async () => {
+  const h = createHarness();
+  try {
+    const requested = await otpService.requestOtp("09123456789", "PASSWORD_RESET");
+
+    await assert.rejects(
+      otpService.consumeOtp("09123456789", requested.developmentCode, "LOGIN"),
+      (error) => error.statusCode === 401,
+    );
+    assert.ok(h.record);
+  } finally {
+    h.restore();
+  }
+});
+
+test("پس از پنج کد اشتباه، کد قبلی حذف می‌شود", async () => {
+  const h = createHarness();
+  try {
+    await otpService.requestOtp("09123456789");
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await assert.rejects(
+        otpService.consumeOtp("09123456789", "000000"),
+        (error) => error.statusCode === 401 || error.statusCode === 429,
+      );
+    }
+    assert.equal(h.record, null);
+  } finally {
+    h.restore();
+  }
+});
+
 test("درخواست کد بازیابی برای شماره ثبت‌نشده کد ایجاد یا ارسال نمی‌کند", async () => {
   const h = createHarness();
   const originalFindUser = prisma.user.findUnique;
