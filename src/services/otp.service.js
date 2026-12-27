@@ -20,7 +20,7 @@ function getHashSecret() {
 }
 
 function hashCode(phone, code) {
-  return crypto.createHmac("sha256", getHashSecret()).update(`${phone}:${code}`).digest("hex");
+  return crypto.createHmac("sha256", getHashSecret()).update(\`\${phone}:\${code}\`).digest("hex");
 }
 
 async function requestOtp(rawPhone, purpose = "LOGIN") {
@@ -39,7 +39,6 @@ async function requestOtp(rawPhone, purpose = "LOGIN") {
 
   if (purpose === "PASSWORD_RESET") {
     const user = await prisma.user.findUnique({ where: { phone }, select: { id: true, phoneVerifiedAt: true } });
-    // Generic response prevents account enumeration. Do not send a reset code to unknown numbers.
     if (!user || !user.phoneVerifiedAt) return { phone, expiresIn: OTP_TTL_MS / 1000, accepted: true };
   }
 
@@ -71,7 +70,7 @@ async function requestOtp(rawPhone, purpose = "LOGIN") {
 async function consumeOtp(rawPhone, rawCode, purpose = "LOGIN") {
   const phone = normalizeIranianPhone(rawPhone);
   const code = typeof rawCode === "string" ? rawCode.trim() : "";
-  if (!phone || !/^\\d{6}$/.test(code)) throw createError("شماره موبایل یا کد تأیید معتبر نیست.");
+  if (!phone || !/^\d{6}$/.test(code)) throw createError("شماره موبایل یا کد تأیید معتبر نیست.");
 
   const record = await prisma.phoneOtp.findUnique({ where: { phone } });
   if (!record || record.purpose !== purpose) throw createError("کد تأیید معتبر نیست یا منقضی شده است.", 401);
@@ -93,7 +92,8 @@ async function consumeOtp(rawPhone, rawCode, purpose = "LOGIN") {
     throw createError("کد تأیید صحیح نیست.", 401);
   }
 
-  await prisma.phoneOtp.deleteMany({ where: { phone, codeHash: record.codeHash } });
+  const consumed = await prisma.phoneOtp.deleteMany({ where: { phone, codeHash: record.codeHash, attempts: record.attempts } });
+  if (consumed.count !== 1) throw createError("کد تأیید قبلاً استفاده شده است.", 401);
   return phone;
 }
 
