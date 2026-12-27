@@ -69,7 +69,7 @@ async function updateShippingMethod(id, data) {
   return prisma.$transaction(async (tx) => {
     const current = await tx.shippingMethod.findUnique({ where: { id: methodId } });
     if (!current) throw createError("روش ارسال پیدا نشد.", 404);
-    if (current.isDefault && input.isActive === false && input.isDefault !== true) throw createError("ابتدا یک روش ارسال دیگر را پیش‌فرض کنید.");
+    if (current.isDefault && (input.isActive === false || input.isDefault === false)) throw createError("ابتدا یک روش ارسال دیگر را پیش‌فرض کنید.");
     if (input.isDefault === true && input.isActive === false) throw createError("روش غیرفعال نمی‌تواند پیش‌فرض باشد.");
     if (input.isDefault) await tx.shippingMethod.updateMany({ where: { id: { not: methodId } }, data: { isDefault: false } });
     return tx.shippingMethod.update({ where: { id: methodId }, data: input });
