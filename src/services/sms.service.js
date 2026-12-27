@@ -1,13 +1,8 @@
 async function sendVerificationCode(phone, code) {
-  // Mock delivery is intentionally limited to non-production environments.
-  if (process.env.NODE_ENV === "production") {
+  // Mock delivery is available only outside production. Production requires a real provider adapter.
+  const provider = process.env.SMS_PROVIDER || "mock";
+  if (process.env.NODE_ENV === "production" || provider !== "mock") {
     const error = new Error("سرویس ارسال پیامک هنوز پیکربندی نشده است.");
-    error.statusCode = 503;
-    throw error;
-  }
-
-  if (process.env.SMS_PROVIDER !== "mock") {
-    const error = new Error("برای ارسال پیامک، SMS_PROVIDER=mock را در محیط توسعه تنظیم کنید.");
     error.statusCode = 503;
     throw error;
   }
