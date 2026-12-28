@@ -294,6 +294,6 @@ test("مبلغی که پس از تبدیل به ریال از محدوده ام�
 
   assert.throws(
     () => gateway.toRial(Number.MAX_SAFE_INTEGER),
-    (error) => error.statusCode === 502,
+    (error) => error.statusCode === 400,
   );
 });
