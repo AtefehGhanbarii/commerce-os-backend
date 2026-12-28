@@ -384,6 +384,7 @@ test("پرداخت موفق پس از انقضای رزرو نباید سفار�
   };
 
   const movements = [];
+  let gatewayVerificationCalls = 0;
 
   const prisma = {
     payment: {
@@ -430,11 +431,14 @@ test("پرداخت موفق پس از انقضای رزرو نباید سفار�
 
   const gatewayFactory = {
     getGatewayById: async () => ({
-      verifyPayment: async () => ({
-        success: true,
-        amount: 200000,
-        transactionId: "TEST-EXPIRED-001",
-      }),
+      verifyPayment: async () => {
+        gatewayVerificationCalls += 1;
+        return {
+          success: true,
+          amount: 200000,
+          transactionId: "TEST-EXPIRED-001",
+        };
+      },
     }),
   };
 
@@ -467,6 +471,52 @@ test("پرداخت موفق پس از انقضای رزرو نباید سفار�
 
   // گردش انبار هم نباید ثبت شود.
   assert.equal(movements.length, 0);
+
+  // Callback تکراری نباید دوباره از درگاه استعلام بگیرد.
+  const repeatedResult = await service.verifyPayment({
+    paymentId: 1,
+    callbackData: {},
+  });
+
+  assert.equal(repeatedResult.requiresReconciliation, true);
+  assert.equal(gatewayVerificationCalls, 1);
+});
+
+test("بازگشت از درگاه اشتباه نباید پرداخت را تأیید کند", async () => {
+  const payment = {
+    id: 1,
+    orderId: 10,
+    provider: "MOCK",
+    status: "PENDING",
+    order: { id: 10, userId: 5, items: [] },
+  };
+
+  let gatewayCalled = false;
+
+  const service = createPaymentService({
+    prisma: {
+      payment: {
+        findUnique: async () => payment,
+      },
+    },
+    gatewayFactory: {
+      getGatewayById: async () => {
+        gatewayCalled = true;
+        throw new Error("Gateway must not be called.");
+      },
+    },
+  });
+
+  await assert.rejects(
+    service.verifyPayment({
+      paymentId: 1,
+      callbackData: {},
+      expectedProvider: "ZARINPAL",
+    }),
+    (error) => error.statusCode === 409,
+  );
+
+  assert.equal(gatewayCalled, false);
 });
 
 test("ایجاد پرداخت موفق باید پرداخت در انتظار بسازد و آدرس درگاه را برگرداند", async () => {
