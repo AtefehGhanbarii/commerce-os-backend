@@ -131,7 +131,7 @@ function createPaymentService({ prisma, gatewayFactory }) {
   // CREATE PAYMENT
   // ============================================
 
-  async function createPayment({ userId, orderId, callbackUrl }) {
+  async function createPayment({ userId, orderId, callbackUrl, providerCallbackUrl }) {
     const parsedUserId = parsePositiveId(userId, "شناسه کاربر");
     const parsedOrderId = parsePositiveId(orderId, "شناسه سفارش");
 
@@ -152,6 +152,24 @@ function createPaymentService({ prisma, gatewayFactory }) {
     }
 
     const gatewayConfig = await getDefaultGatewayConfig();
+
+    let parsedProviderCallbackUrl = null;
+
+    if (providerCallbackUrl) {
+      try {
+        parsedProviderCallbackUrl = new URL(providerCallbackUrl);
+      } catch {
+        throw createError("آدرس بازگشت سمت سرور معتبر نیست.");
+      }
+
+      if (!["http:", "https:"].includes(parsedProviderCallbackUrl.protocol)) {
+        throw createError("پروتکل آدرس بازگشت سمت سرور معتبر نیست.");
+      }
+    }
+
+    if (gatewayConfig.provider !== "MOCK" && !parsedProviderCallbackUrl) {
+      throw createError("آدرس بازگشت درگاه روی سرور تنظیم نشده است.", 500);
+    }
 
     const gateway = await gatewayFactory.getGatewayById(gatewayConfig.id);
 
@@ -235,10 +253,18 @@ function createPaymentService({ prisma, gatewayFactory }) {
         throw createError("سفارش موردنظر پیدا نشد.", 404);
       }
 
+      let gatewayCallbackUrl = parsedCallbackUrl;
+
+      if (gatewayConfig.provider !== "MOCK") {
+        gatewayCallbackUrl = new URL(parsedProviderCallbackUrl.toString());
+        gatewayCallbackUrl.pathname = `${gatewayCallbackUrl.pathname.replace(/\/+$/, "")}/${gatewayConfig.provider.toLowerCase()}`;
+        gatewayCallbackUrl.searchParams.set("paymentId", String(payment.id));
+      }
+
       const gatewayResult = await gateway.createPayment({
         payment,
         order,
-        callbackUrl: parsedCallbackUrl.toString(),
+        callbackUrl: gatewayCallbackUrl.toString(),
       });
 
       if (
@@ -349,7 +375,7 @@ function createPaymentService({ prisma, gatewayFactory }) {
   // VERIFY PAYMENT
   // ============================================
 
-  async function verifyPayment({ paymentId, callbackData, userId }) {
+  async function verifyPayment({ paymentId, callbackData, userId, expectedProvider }) {
     const parsedPaymentId = parsePositiveId(paymentId, "شناسه پرداخت");
 
     const payment = await prisma.payment.findUnique({
@@ -376,6 +402,13 @@ function createPaymentService({ prisma, gatewayFactory }) {
       throw createError("به این پرداخت دسترسی ندارید.", 403);
     }
 
+    if (
+      expectedProvider !== undefined &&
+      payment.provider !== String(expectedProvider).toUpperCase()
+    ) {
+      throw createError("درگاه بازگشت با درگاه ثبت‌شده برای پرداخت مطابقت ندارد.", 409);
+    }
+
     if (payment.status === "SUCCESS") {
       return {
         success: true,
@@ -386,6 +419,15 @@ function createPaymentService({ prisma, gatewayFactory }) {
 
     if (payment.status !== "PENDING") {
       throw createError("این پرداخت در وضعیت قابل تأیید قرار ندارد.", 409);
+    }
+
+    if (payment.gatewayResponse?.result === "REQUIRES_RECONCILIATION") {
+      return {
+        success: false,
+        requiresReconciliation: true,
+        paymentId: payment.id,
+        payment,
+      };
     }
 
     if (!payment.gatewayConfigId) {
@@ -525,6 +567,8 @@ function createPaymentService({ prisma, gatewayFactory }) {
               id: payment.id,
             },
             data: {
+              transactionId: verification.transactionId,
+              paidAt,
               gatewayResponse: {
                 result: "REQUIRES_RECONCILIATION",
                 transactionId: verification.transactionId,
