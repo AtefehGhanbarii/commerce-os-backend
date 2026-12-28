@@ -257,7 +257,7 @@ function createPaymentService({ prisma, gatewayFactory }) {
 
       if (gatewayConfig.provider !== "MOCK") {
         gatewayCallbackUrl = new URL(parsedProviderCallbackUrl.toString());
-        gatewayCallbackUrl.pathname = `${gatewayCallbackUrl.pathname.replace(/\\/+$/, "")}/${gatewayConfig.provider.toLowerCase()}`;
+        gatewayCallbackUrl.pathname = `${gatewayCallbackUrl.pathname.replace(/\/+$/, "")}/${gatewayConfig.provider.toLowerCase()}`;
         gatewayCallbackUrl.searchParams.set("paymentId", String(payment.id));
       }
 
