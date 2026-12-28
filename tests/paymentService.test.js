@@ -641,3 +641,92 @@ test("ایجاد پرداخت موفق باید پرداخت در انتظار �
   assert.equal(result.payment.id, 1);
   assert.equal(result.token, "TEST-TOKEN-001");
 });
+
+
+test("درگاه واقعی باید callback را به مسیر عمومی بک‌اند با شناسه پرداخت دریافت کند", async () => {
+  const order = {
+    id: 10,
+    userId: 5,
+    totalAmount: 200000,
+    status: "PENDING_PAYMENT",
+    paymentStatus: "PENDING",
+    reservationExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    items: [],
+  };
+
+  const payment = {
+    id: 1,
+    orderId: 10,
+    amount: 200000,
+    status: "PENDING",
+  };
+
+  const gatewayConfig = {
+    id: 2,
+    provider: "ZARINPAL",
+  };
+
+  let receivedCallbackUrl = null;
+
+  const prisma = {
+    paymentGatewayConfig: {
+      findMany: async () => [gatewayConfig],
+    },
+    $transaction: async (callback) => {
+      const tx = {
+        $queryRaw: async () => [{ id: 10 }],
+        order: {
+          findFirst: async () => order,
+          findUnique: async () => order,
+        },
+        payment: {
+          findFirst: async () => null,
+          create: async ({ data }) => {
+            Object.assign(payment, data);
+            return payment;
+          },
+          findUnique: async () => payment,
+          update: async ({ data }) => {
+            Object.assign(payment, data);
+            return payment;
+          },
+        },
+      };
+
+      return callback(tx);
+    },
+    order: {
+      findUnique: async () => order,
+    },
+    payment: {
+      updateMany: async () => ({ count: 0 }),
+    },
+  };
+
+  const gatewayFactory = {
+    getGatewayById: async () => ({
+      createPayment: async ({ callbackUrl }) => {
+        receivedCallbackUrl = callbackUrl;
+
+        return {
+          redirectUrl: "https://gateway.example/checkout/123",
+          providerReference: "ZP-TEST-001",
+        };
+      },
+    }),
+  };
+
+  const service = createPaymentService({ prisma, gatewayFactory });
+
+  await service.createPayment({
+    userId: 5,
+    orderId: 10,
+    callbackUrl: "http://localhost:3000/mock-gateway/checkout",
+    providerCallbackUrl: "https://api.example/api/payments/callback/",
+  });
+
+  assert.equal(
+    receivedCallbackUrl,
+    "https://api.example/api/payments/callback/zarinpal?paymentId=1",
+  );
+});
