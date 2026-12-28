@@ -122,6 +122,11 @@ function createPaymentGatewayConfigService({
     const input = validateGatewayInput(data, { adaptersRegistry });
     if (!input.credentials) throw createError("اطلاعات محرمانه درگاه الزامی است.");
     const environment = input.environment || "SANDBOX";
+    const isActive = input.isActive ?? false;
+    const isDefault = input.isDefault ?? false;
+    if (isDefault && !isActive) {
+      throw createError("برای پیش‌فرض کردن درگاه، ابتدا آن را فعال کنید.");
+    }
     validateAdapterConfiguration({
       provider: input.provider,
       environment,
@@ -140,8 +145,8 @@ function createPaymentGatewayConfigService({
           data: {
             ...configData,
             environment,
-            isActive: configData.isActive ?? false,
-            isDefault: configData.isDefault ?? false,
+            isActive,
+            isDefault,
             settings: configData.settings ?? {},
             sortOrder: configData.sortOrder ?? 0,
             credentialsEncrypted,
@@ -177,7 +182,10 @@ function createPaymentGatewayConfigService({
           credentials: input.credentials,
         }, adaptersRegistry);
         credentialsEncrypted = encrypt(input.credentials);
-      } else if (input.provider !== undefined || input.environment !== undefined) {
+      } else if (
+        (input.provider !== undefined && input.provider !== current.provider) ||
+        (input.environment !== undefined && input.environment !== current.environment)
+      ) {
         throw createError("برای تغییر نوع یا محیط درگاه، اطلاعات محرمانه جدید را نیز ارسال کنید.");
       }
 
